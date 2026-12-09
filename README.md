@@ -1,0 +1,1 @@
+# sel-korumali-platform
