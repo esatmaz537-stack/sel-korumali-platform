@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>Sel Korumalı Yükselen Platform (3B)</title>
+<meta name="claude:search" content="Sel korumalı yükselen kümes platformunun üç boyutlu, döndürülebilir animasyonu. Su yükselirken sensör, alarm, gübre çukuru kapağı, bariyer ve teleskopik ayaklar gösterilir. Yağmur, çamurlu su ve tavuklar vardır. Oynat/duraklat ve zaman çubuğu bulunur.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e9eeee;--fg:#16201f;--card:#fff;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181a;--fg:#e8eeee;--card:#1b2629}}
+:root[data-theme="dark"]{--bg:#10181a;--fg:#e8eeee;--card:#1b2629}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,Arial,sans-serif}
+.w{max-width:1100px;margin:0 auto;padding:12px}
+#v{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#889;touch-action:none;cursor:grab}
+#v canvas{width:100%;height:100%;display:block}
+.chip{position:absolute;top:10px;background:rgba(255,255,255,.93);color:#16201f;padding:6px 12px;border-radius:8px;font-weight:600;font-size:clamp(11px,1.6vw,17px)}
+#t1{left:10px}#t2{right:10px}
+#al{position:absolute;left:10px;top:52px;color:#fff;background:#d92b21;padding:4px 10px;border-radius:6px;font-weight:700;display:none}
+#cap{position:absolute;left:0;right:0;bottom:0;background:rgba(23,32,34,.92);color:#fff;text-align:center;padding:10px 16px;font-size:clamp(11px,1.7vw,19px);line-height:1.4}
+.b{display:flex;gap:10px;align-items:center;margin-top:10px;background:var(--card);padding:8px 12px;border-radius:10px}
+button{font:inherit;padding:6px 14px;border:0;border-radius:8px;background:#1b6f86;color:#fff;cursor:pointer}
+input{flex:1;min-width:0}#tl{min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.h{margin:8px 2px 0;font-size:13px;opacity:.75}
+</style></head><body><div class="w">
+<div id="v"><div class="chip" id="t1"></div><div class="chip" id="t2"></div><div id="al">SEL ALARMI</div><div id="cap"></div></div>
+<div class="b"><button id="pp">Duraklat</button><input id="sl" type="range" min="0" max="63" step="0.1" value="0"><span id="tl">0 sn</span></div>
+<div class="h">Sürükleyerek döndürün, tekerlek ya da iki parmakla yakınlaştırın.</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const CAP=[
+[0,'Sel Korumalı Yükselen Platform','Sel riski taşıyan bölgelerde kümes zemini, hayvanlar ve gübre için en zayıf noktadır. Bu sistem üçünü birden korur.'],
+[6,'Slat taban: 18×25 mm açıklık','Slat taban, 18\u2019e 25 milimetrelik açıklığıyla ayak sağlığını korur ve gübre doğrudan banda düşer. Bant, platformun altındaki tüm alanı kaplar.'],
+[12,'Sel algılama: şamandıra ve ultrasonik sensör','Su girmeye başladığında ilk algılayan, zemindeki şamandıra ve ultrasonik sensör olur. Sistem, insan müdahalesi beklemez.'],
+[19,'Alarm eşiği 10 cm: bariyer ve kapak devrede','Su seviyesi 10 santimetreye ulaştığında sesli ve ışıklı alarm çalar. Aynı anda gübre çukurunun kapağı kapanır ve ikinci katman bariyer yükselir.'],
+[26,'Su seviyesinin 60 cm üstünde','Teleskopik ayaklar platformu, su seviyesinin her zaman 60 santimetre üstünde tutar. Hayvanlar kuru kalır; bant ve yemlik hattı platformla birlikte yükselir.'],
+[46,'Otomatik geri dönüş','Su çekilince platform kendiliğinden eski konumuna iner, çukur kapağı açılır ve işletme normale döner.'],
+[54,'Sel Korumalı Yükselen Platform','Sel korumalı yükselen platform: hayvan, gübre ve yatırım güvende.']];
+const wl=t=>t<14?0:t<19?(t-14)*2:t<40?10+(t-19)*80/21:t<46?90:t<56?90*(1-(t-46)/10):0;
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const $=i=>document.getElementById(i),V=$('v');
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.shadowMap.enabled=true;V.prepend(R.domElement);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,16/9,.1,200);
+const skyA=new THREE.Color(0xc4d6e0),skyB=new THREE.Color(0x7d8d97);sc.background=new THREE.Color();sc.fog=new THREE.Fog(0xc4d6e0,40,90);
+sc.add(new THREE.HemisphereLight(0xffffff,0x6b6650,.85));
+const sun=new THREE.DirectionalLight(0xfff2dd,.9);sun.position.set(-8,16,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,far:50});sc.add(sun);
+function tex(f,rx,ry){const k=document.createElement('canvas');k.width=k.height=128;const g=k.getContext('2d');f(g);const t=new THREE.CanvasTexture(k);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return t}
+const gt=tex(g=>{g.fillStyle='#8a8670';g.fillRect(0,0,128,128);for(let i=0;i<900;i++){g.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${Math.random()*.12})`;g.fillRect(Math.random()*128,Math.random()*128,2,2)}},25,25);
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshLambertMaterial({map:gt}));gnd.rotation.x=-Math.PI/2;gnd.receiveShadow=true;sc.add(gnd);
+// shed
+const HW=5.9,HL=5.6,glass=new THREE.MeshLambertMaterial({color:0xc9d0cd,transparent:true,opacity:.28,side:THREE.DoubleSide});
+const steel=new THREE.MeshPhongMaterial({color:0x6d7876,shininess:40});
+function bx(w,h,d,m,x,y,z,p){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(p||sc).add(o);return o}
+for(const s of[-1,1]){const wl=new THREE.Mesh(new THREE.PlaneGeometry(HL*2,3.5),glass);wl.rotation.y=Math.PI/2;wl.position.set(s*HW,1.75,0);sc.add(wl);
+ for(const z of[-HL,0,HL])bx(.14,3.5,.14,steel,s*HW,1.75,z);bx(.14,.14,HL*2,steel,s*HW,3.5,0);
+ const ang=Math.atan(1/HW),rf=new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(HW,1),HL*2+.4),glass);rf.rotation.set(-Math.PI/2,0,s*ang);rf.position.set(-s*HW/2,4,0);sc.add(rf)}
+const bk=new THREE.Mesh(new THREE.PlaneGeometry(HW*2,3.5),glass);bk.position.set(0,1.75,-HL);sc.add(bk);
+bx(.14,.14,HL*2,steel,0,4.5,0);for(const z of[-HL,0,HL]){for(const s of[-1,1]){const l=bx(Math.hypot(HW,1),.1,.1,steel,s*HW/2,4,z);l.rotation.z=-s*Math.atan(1/HW)}}
+// beton zemin (koridordaki çukur için ortada boşluk bırakıldı)
+const ct=tex(g=>{g.fillStyle='#a8a8a2';g.fillRect(0,0,128,128);for(let i=0;i<700;i++){g.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${Math.random()*.1})`;g.fillRect(Math.random()*128,Math.random()*128,2,2)}g.strokeStyle='rgba(60,60,55,.55)';g.lineWidth=3;g.strokeRect(0,0,128,128)},2,4);
+const cm=new THREE.MeshLambertMaterial({map:ct});
+for(const s of[-1,1]){const cs=bx(HW-.2,.3,HL*2+.6,cm,s*(.5+(HW-.2)/2),-.1,0);cs.receiveShadow=true}
+// pit + lid
+bx(1,.02,HL*2-.4,new THREE.MeshLambertMaterial({color:0x3b2c20}),0,.012,0);
+const lm=new THREE.MeshPhongMaterial({color:0x8a9498}),lidL=bx(.5,.03,HL*2-.3,lm,0,.055,0),lidR=bx(.5,.03,HL*2-.3,lm,0,.055,0);
+// gauge
+bx(.06,1.6,.06,steel,-HW-.5,.8,HL+.4);for(let i=1;i<=15;i++)bx(i%5?.14:.26,.012,.02,new THREE.MeshBasicMaterial({color:0xffffff}),-HW-.5,i*.1,HL+.4);
+// lamp + sensors
+const lampM=new THREE.MeshPhongMaterial({color:0x5a1a1c,emissive:0}),lamp=new THREE.Mesh(new THREE.SphereGeometry(.14,16,12),lampM);lamp.position.set(-HW+.1,3.2,0);sc.add(lamp);
+const lampL=new THREE.PointLight(0xff3020,0,8);lampL.position.copy(lamp.position);sc.add(lampL);
+bx(.4,.2,.3,new THREE.MeshPhongMaterial({color:0x2a3335}),0,4.25,0);
+const flt=new THREE.Mesh(new THREE.SphereGeometry(.1,12,8),new THREE.MeshPhongMaterial({color:0xe0b422}));flt.position.set(-HW+.5,.1,HL-.5);sc.add(flt);
+const beamG=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,4.15,0),new THREE.Vector3(0,0,0)]),beam=new THREE.Line(beamG,new THREE.LineBasicMaterial({color:0x4fc3e0,transparent:true,opacity:.6}));sc.add(beam);
+// platforms
+const stripe=tex(g=>{g.fillStyle='#262e30';g.fillRect(0,0,128,128);g.fillStyle='#78858a';for(let i=0;i<128;i+=16)g.fillRect(i,0,9,128)},10,1);
+const hm=[new THREE.MeshPhongMaterial({color:0xf6f4ee,shininess:20}),new THREE.MeshPhongMaterial({color:0xc4252b}),new THREE.MeshPhongMaterial({color:0xe8a22a})];
+const sg=new THREE.SphereGeometry(1,10,8),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler();
+const PL=[];
+for(const px of[-3.1,3.1]){const g=new THREE.Group();g.position.x=px;sc.add(g);
+ const dk=bx(5,.06,HL*2-.4,new THREE.MeshPhongMaterial({map:stripe}),0,-.03,0,g);dk.castShadow=true;
+ bx(4.9,.04,HL*2-.5,new THREE.MeshLambertMaterial({color:0x1d2224}),0,-.14,0,g);
+ const N=9*20,B=new THREE.InstancedMesh(sg,hm[0],N),Hd=new THREE.InstancedMesh(sg,hm[0],N),Cb=new THREE.InstancedMesh(sg,hm[1],N),Bk=new THREE.InstancedMesh(sg,hm[2],N);let n=0;
+ for(let i=0;i<9;i++)for(let j=0;j<20;j++){const x=-2.1+i*.525+(Math.random()-.5)*.08,z=-4.7+j*.495+(Math.random()-.5)*.08,y=Math.random()*6.28;
+  Q.setFromEuler(E.set(0,y,0));const s=1+Math.random()*.1,f=new THREE.Vector3(Math.sin(y),0,Math.cos(y));
+  const put=(m,o,ox,oy,oz,sx,sy,sz)=>{M.compose(new THREE.Vector3(x+f.x*oz+f.z*ox,oy,z+f.z*oz-f.x*ox),Q,new THREE.Vector3(sx*s,sy*s,sz*s));m.setMatrixAt(n,M)};
+  put(B,0,0,.2,0,.16,.15,.24);put(Hd,0,0,.37,.2,.06,.07,.06);put(Cb,0,0,.45,.2,.025,.04,.05);put(Bk,0,0,.36,.27,.02,.015,.04);n++}
+ [B,Hd,Cb,Bk].forEach(m=>{m.instanceMatrix.needsUpdate=true;g.add(m)});
+ const pts=[];for(const s of[-2.5,2.5]){pts.push(s,0,-HL+.3,s,.7,-HL+.3,s,.7,HL-.3,s,0,HL-.3,s,.7,-HL+.3,s,.7,-HL+.3);for(let z=-HL+.3;z<HL-.2;z+=.55)pts.push(s,0,z,s,.7,z)}
+ for(let x=-2.5;x<=2.5;x+=.5)pts.push(x,.7,-HL+.3,x,.7,HL-.3);
+ g.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pts,3)),new THREE.LineBasicMaterial({color:0x56646a,transparent:true,opacity:.7})));
+ const bar=[];for(const s of[-2.55,2.55])bar.push(bx(.06,1,HL*2-.5,new THREE.MeshPhongMaterial({color:0xee8a1c}),s,0,0,g));
+ const legs=[];for(const lx of[-2.3,0,2.3])for(const lz of[-4.6,-1.5,1.5,4.6]){const o=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.35,10),new THREE.MeshPhongMaterial({color:0x4a5456}));o.position.set(px+lx,.175,lz);sc.add(o);
+  const inn=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1,10),new THREE.MeshPhongMaterial({color:0xaab3b6,shininess:80}));inn.position.x=px+lx;inn.position.z=lz;sc.add(inn);legs.push(inn)}
+ PL.push({g,bar,legs})}
+// water
+const wg=new THREE.PlaneGeometry(60,60,60,60);wg.rotateX(-Math.PI/2);const wp=wg.attributes.position;
+const wm=new THREE.Mesh(wg,new THREE.MeshPhongMaterial({color:0x7a6638,transparent:true,opacity:.82,shininess:90,specular:0x998866}));sc.add(wm);
+// rain
+const RN=1400,rp=new Float32Array(RN*6);for(let i=0;i<RN;i++){const x=(Math.random()-.5)*40,y=Math.random()*14,z=(Math.random()-.5)*40;rp.set([x,y,z,x-.05,y-.5,z],i*6)}
+const rg=new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(rp,3)),rm=new THREE.LineBasicMaterial({color:0xcfdde6,transparent:true,opacity:0}),rain=new THREE.LineSegments(rg,rm);rain.frustumCulled=false;sc.add(rain);
+// camera orbit
+let az=.7,el=.38,dist=21,drag=0,px0,py0,user=0;const tg=new THREE.Vector3(0,1.3,0);
+V.onpointerdown=e=>{drag=1;user=1;px0=e.clientX;py0=e.clientY;V.setPointerCapture(e.pointerId)};
+V.onpointerup=()=>drag=0;V.onpointermove=e=>{if(!drag)return;az-=(e.clientX-px0)*.006;el=cl(el+(e.clientY-py0)*.004,.03,1.4);px0=e.clientX;py0=e.clientY};
+V.onwheel=e=>{e.preventDefault();dist=cl(dist*(1+e.deltaY*.001),8,45)};
+let pd=0;V.addEventListener('touchmove',e=>{if(e.touches.length==2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pd)dist=cl(dist*pd/d,8,45);pd=d}},{passive:true});V.addEventListener('touchend',()=>pd=0);
+function size(){const w=V.clientWidth,h=V.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+// loop
+let t=0,play=true,pk=50,bp=0,lp=0,last=performance.now();const sl=$('sl');
+function frame(n){const dt=Math.min(.1,(n-last)/1000);last=n;
+ if(play){t+=dt;if(t>=63){t=0;pk=50}sl.value=t}$('tl').textContent=Math.floor(t)+' sn';
+ const w=wl(t),k=1-Math.exp(-dt*3),tgt=w>=10?Math.max(50,w+60):50,al=w>=10;
+ pk+=(tgt-pk)*k;bp+=((al?1:0)-bp)*k*.7;lp+=((al?1:0)-lp)*k*.7;
+ const py=pk/100,rn=cl((t-12)/3)*cl((52-t)/4);
+ sc.background.copy(skyA).lerp(skyB,rn);sc.fog.color.copy(sc.background);sun.intensity=.9-.35*rn;
+ for(const p of PL){p.g.position.y=py;p.bar.forEach(b=>{b.scale.y=Math.max(.001,.55*bp);b.position.y=.275*bp});
+  p.legs.forEach(l=>{const h=py-.3;l.scale.y=h;l.position.y=.3+h/2})}
+ lidL.position.x=-.75+lp*.5;lidR.position.x=.75-lp*.5;
+ const fl=al&&Math.sin(t*9)>0;lampM.emissive.setHex(fl?0xff2a20:0x000000);lampM.color.setHex(fl?0xff5040:0x5a1a1c);lampL.intensity=fl?2.2:0;
+ $('al').style.display=al?'block':'none';
+ const wy=w/100;wm.visible=w>.2;wm.position.y=wy;
+ if(wm.visible){for(let i=0;i<wp.count;i++){const x=wp.getX(i),z=wp.getZ(i);wp.setY(i,Math.sin(x*.8+t*2)*.012+Math.sin(z*1.2-t*1.7)*.01)}wp.needsUpdate=true;wg.computeVertexNormals()}
+ flt.position.y=.1+Math.max(0,wy-.1);
+ beam.visible=w>.3;if(beam.visible)beamG.attributes.position.setY(1,wy),beamG.attributes.position.needsUpdate=true;
+ rm.opacity=.55*rn;if(rn>0){const a=rg.attributes.position.array;for(let i=0;i<RN;i++){const d=dt*24;a[i*6+1]-=d;a[i*6+4]-=d;if(a[i*6+1]<0){a[i*6+1]+=14;a[i*6+4]+=14}}rg.attributes.position.needsUpdate=true}
+ const cp=[...CAP].reverse().find(p=>t>=p[0]);$('t1').textContent=cp[1];$('cap').textContent=cp[2];$('t2').textContent='Su: '+Math.round(w)+' cm   Platform kotu: '+Math.round(pk)+' cm';
+ const a2=user?az:az+Math.sin(t*.12)*.45;cam.position.set(tg.x+dist*Math.sin(a2)*Math.cos(el),tg.y+dist*Math.sin(el),tg.z+dist*Math.cos(a2)*Math.cos(el));cam.lookAt(tg);
+ R.render(sc,cam);requestAnimationFrame(frame)}
+sl.oninput=()=>t=+sl.value;$('pp').onclick=()=>{play=!play;$('pp').textContent=play?'Duraklat':'Oynat'};
+requestAnimationFrame(frame);
+</script></body></html>
